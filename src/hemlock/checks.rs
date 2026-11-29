@@ -8,7 +8,7 @@ use hemlock_ecs::storage::{
     is_alive, living, query, remove, removed_since, require, set, spawn_batch, spawn_with, tick,
 };
 use hemlock_ecs::system::{
-    IntoSystem, Mut, System, View, each, each_mut, each_mut_gathered, each_mut_parallel, peek_mut,
+    IntoSystem, Mut, System, View, each, each_mut, each_mut_parallel, each_mut_split, peek_mut,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,9 +58,8 @@ fn bump_late(mut rows: Mut<(Late,)>) {
 }
 
 fn bump_split(mut rows: Mut<(Count,), (&Step,)>) {
-    each_mut_gathered(&mut rows, 7, |_entity, (mut count,), (step,)| {
+    each_mut_split(&mut rows, 7, |_entity, (mut count,), (step,)| {
         count.0 += step.0;
-        None::<()>
     });
 }
 

@@ -43,7 +43,7 @@ code rather than a lowest-common-denominator port. `freecs` uses its dynamic wor
 `query_mut`, `ParView` systems, and staged `tick`;
 `hemlock-ecs` uses its free functions on `Storage`, `spawn_batch`, `storage::each_mut` for
 the three iteration scenarios, systems that take a `Mut` parameter with `each_mut` or
-`each_mut_gathered` for `heavy_compute` and `schedule`, and batches from `order::batch`.
+`each_mut_split` for `heavy_compute` and `schedule`, and batches from `order::batch`.
 Because the APIs differ, this measures idiomatic usage of each library, not identical
 instruction sequences. Read the
 [Methodology](#methodology-fairness-and-what-the-numbers-do-and-dont-say) section before
@@ -260,8 +260,8 @@ Seven properties of hemlock-ecs at this commit affect how its column reads:
   warmup and chunking. Read it as "do they parallelize a compute-heavy loop without falling
   over," not as a storage benchmark. The `hemlock` column is the exception, and it is not
   like-for-like. `each_mut_parallel` does not split an archetype of 2,048 rows or fewer, so
-  this scenario uses `each_mut_gathered` with a least size of 16 rows and gathers nothing,
-  which spreads the 1,000 rows over the cores. The other three columns use the default chunking of their parallel
+  this scenario uses `each_mut_split` with a least size of 16 rows, which spreads the 1,000
+  rows over the cores. The other three columns use the default chunking of their parallel
   call, and their times show that those defaults do not spread 1,000 rows well. The gap in
   this row is a difference in chunk size, not in storage.
 

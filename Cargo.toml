@@ -14,7 +14,7 @@ publish = false
 # has raw columns in its default features, and they stay on here.
 [dependencies]
 freecs = { version = "5.1", features = ["dynamic", "raw_storage"] }
-hemlock-ecs = { git = "https://github.com/matthewjberger/hemlock", rev = "1b9bd6e872002cddd4a010dc89ad85c55ecd8e93" }
+hemlock-ecs = { git = "https://github.com/matthewjberger/hemlock", rev = "1b55cd5f7b20fd7b73ba4f7cdf70c4a972df4332" }
 bevy_ecs = "0.20"
 bevy_tasks = "0.20"
 sky_ecs = "0.3"
