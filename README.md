@@ -190,7 +190,15 @@ report. Its column placement and its block size (both below) were picked from
 measurements of `simple_iter`, `schedule` and `wide_iter` on a Ryzen 7 7800X3D. Read a
 small gap in favor of the `hemlock` column with that in mind.
 
-Seven properties of hemlock-ecs at this commit affect how its column reads:
+Eight properties of hemlock-ecs at this commit affect how its column reads:
+
+- **A structural change does its checks for each column.** A spawn, a despawn or a row move
+  finds the column of each component through two lists, and it checks the type and the
+  bounds of that column before it touches memory. In the generated code this is about 40
+  instructions for each component on a spawn and about 55 on a despawn. sky_ecs keeps the
+  columns of an archetype in one chunk with one row count. This is why the `hemlock` column
+  is behind `skyecs` in `spawn_despawn`, where each entity has four components, and ahead
+  in `add_remove`, where a move carries one.
 
 - **Row change ticks start on the first read.** Every column keeps one tick for its last
   change, which every write through a `Mut` parameter updates. A column holds a `u64` tick
