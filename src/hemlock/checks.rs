@@ -613,3 +613,114 @@ fn removals_after_the_first_read_are_listed_exactly() {
     expected.sort_unstable();
     assert_eq!(removed_since::<Late>(&storage, 0), expected);
 }
+
+#[derive(Clone, Debug, PartialEq)]
+struct Label(String);
+
+#[test]
+fn a_despawn_is_a_removal_only_of_the_components_that_the_entity_held() {
+    let mut storage = Storage::default();
+    let both = spawn_with(&mut storage, (Count(1), Late(1)));
+    let one = spawn_with(&mut storage, (Count(2),));
+    let kept = spawn_with(&mut storage, (Count(3), Late(3)));
+    assert!(removed_since::<Late>(&storage, 0).is_empty());
+
+    despawn(&mut storage, both);
+    despawn(&mut storage, one);
+
+    assert_eq!(removed_since::<Late>(&storage, 0), vec![both]);
+    let mut expected = vec![both, one];
+    expected.sort_unstable();
+    assert_eq!(removed_since::<Count>(&storage, 0), expected);
+    assert_eq!(get::<Late>(&storage, kept).map(|late| late.0), Some(3));
+    assert_eq!(get::<Count>(&storage, kept), Some(&Count(3)));
+}
+
+#[test]
+fn values_that_own_memory_survive_row_moves_and_despawns() {
+    let mut storage = Storage::default();
+    let entities: Vec<Entity> = (0..6)
+        .map(|value| {
+            spawn_with(
+                &mut storage,
+                (Label(format!("label {value}")), Count(value)),
+            )
+        })
+        .collect();
+
+    despawn(&mut storage, entities[1]);
+    remove::<Count>(&mut storage, entities[4]);
+    set(&mut storage, entities[2], Late(2));
+    remove::<Label>(&mut storage, entities[5]);
+    set(&mut storage, entities[0], Label(String::from("changed")));
+
+    assert!(!is_alive(&storage, entities[1]));
+    assert_eq!(
+        get::<Label>(&storage, entities[0]),
+        Some(&Label(String::from("changed")))
+    );
+    assert_eq!(
+        get::<Label>(&storage, entities[2]),
+        Some(&Label(String::from("label 2")))
+    );
+    assert_eq!(
+        get::<Late>(&storage, entities[2]).map(|late| late.0),
+        Some(2)
+    );
+    assert_eq!(
+        get::<Label>(&storage, entities[3]),
+        Some(&Label(String::from("label 3")))
+    );
+    assert_eq!(
+        get::<Label>(&storage, entities[4]),
+        Some(&Label(String::from("label 4")))
+    );
+    assert_eq!(get::<Count>(&storage, entities[4]), None);
+    assert_eq!(get::<Label>(&storage, entities[5]), None);
+    assert_eq!(get::<Count>(&storage, entities[5]), Some(&Count(5)));
+    assert_eq!(query::<&Label>(&storage).count(), 4);
+}
+
+#[test]
+fn a_bundle_that_names_a_component_two_times_keeps_the_last_value() {
+    let mut storage = Storage::default();
+    let entity = spawn_with(&mut storage, (Count(1), Step(5), Count(2)));
+    assert_eq!(get::<Count>(&storage, entity), Some(&Count(2)));
+    assert_eq!(get::<Step>(&storage, entity), Some(&Step(5)));
+
+    spawn_batch(
+        &mut storage,
+        (0..3).map(|value| (Count(value), Count(value + 10))),
+    );
+    let mut counts: Vec<u64> = query::<&Count>(&storage)
+        .map(|(_, count)| count.0)
+        .collect();
+    counts.sort_unstable();
+    assert_eq!(counts, vec![2, 10, 11, 12]);
+}
+
+#[test]
+fn a_required_component_arrives_with_each_way_to_add_its_owner() {
+    let mut storage = Storage::default();
+    require::<Owner, Needed>(&mut storage);
+
+    let spawned = spawn_with(&mut storage, (Owner(1),));
+    spawn_batch(
+        &mut storage,
+        (0..3).map(|value| (Owner(value), Count(value))),
+    );
+    let set_later = spawn_with(&mut storage, (Count(7),));
+    set(&mut storage, set_later, Owner(2));
+    let attached = spawn_with(&mut storage, (Count(8),));
+    attach(&mut storage, attached, (Owner(3), Step(1)));
+    let held = spawn_with(&mut storage, (Count(9), Needed(4)));
+    set(&mut storage, held, Owner(5));
+
+    assert_eq!(get::<Needed>(&storage, spawned), Some(&Needed(0)));
+    assert_eq!(get::<Needed>(&storage, set_later), Some(&Needed(0)));
+    assert_eq!(get::<Needed>(&storage, attached), Some(&Needed(0)));
+    assert_eq!(get::<Step>(&storage, attached), Some(&Step(1)));
+    assert_eq!(get::<Count>(&storage, attached), Some(&Count(8)));
+    assert_eq!(get::<Needed>(&storage, held), Some(&Needed(4)));
+    assert_eq!(query::<(&Owner, &Needed)>(&storage).count(), 7);
+}
