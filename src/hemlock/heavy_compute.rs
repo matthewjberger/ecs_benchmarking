@@ -1,8 +1,9 @@
+use super::spawn_batch;
 use cgmath::*;
 use hemlock_ecs::resources::Resources;
 use hemlock_ecs::schedule::once;
-use hemlock_ecs::storage::{Storage, spawn_batch};
-use hemlock_ecs::system::{IntoSystem, Mut, System, each_mut_split};
+use hemlock_ecs::storage::Storage;
+use hemlock_ecs::system::{IntoSystem, Mut, System, each_mut_gathered};
 
 const LEAST_ROWS_TO_SPLIT: usize = 16;
 
@@ -19,7 +20,7 @@ struct Velocity(Vector3<f32>);
 struct Matrix(Matrix4<f32>);
 
 fn invert(mut rows: Mut<(Position, Matrix)>) {
-    each_mut_split(
+    each_mut_gathered(
         &mut rows,
         LEAST_ROWS_TO_SPLIT,
         |_entity, (mut position, mut matrix), ()| {
@@ -27,6 +28,7 @@ fn invert(mut rows: Mut<(Position, Matrix)>) {
                 matrix.0 = matrix.0.invert().unwrap();
             }
             position.0 = matrix.0.transform_vector(position.0);
+            None::<()>
         },
     );
 }

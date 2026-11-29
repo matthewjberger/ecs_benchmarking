@@ -96,9 +96,10 @@ mod freecs_dyn_mod {
 
 mod hemlock_mod {
     use super::*;
+    use ecs_benchmarking::hemlock::spawn_batch;
     use hemlock_ecs::resources::Resources;
     use hemlock_ecs::schedule::once;
-    use hemlock_ecs::storage::{Storage, query, spawn_batch};
+    use hemlock_ecs::storage::{Storage, query};
     use hemlock_ecs::system::{IntoSystem, Mut, System, each_mut_parallel};
 
     #[derive(Clone, Copy)]

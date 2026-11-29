@@ -41,9 +41,10 @@ code rather than a lowest-common-denominator port. `freecs` uses its dynamic wor
 (`DynWorld`), typed reference queries, `spawn_bundles`, and `par_for_each`; `bevy_ecs` uses
 `spawn_batch`, `World::query`, `par_iter_mut`, and a `Schedule`; `sky_ecs` uses its typed
 `query_mut`, `ParView` systems, and staged `tick`;
-`hemlock-ecs` uses its free functions on `Storage`, `spawn_batch`, `storage::each_mut` for
-the three iteration scenarios, systems that take a `Mut` parameter with `each_mut` or
-`each_mut_split` for `heavy_compute` and `schedule`, and batches from `order::batch`.
+`hemlock-ecs` uses its free functions on `Storage`, `later::within` with `later::spawn` for
+batch spawns, `storage::each_mut` for the three iteration scenarios, systems that take a
+`Mut` parameter with `each_mut` or `each_mut_gathered` for `heavy_compute` and `schedule`,
+and batches from `order::batch`.
 Because the APIs differ, this measures idiomatic usage of each library, not identical
 instruction sequences. Read the
 [Methodology](#methodology-fairness-and-what-the-numbers-do-and-dont-say) section before
@@ -186,7 +187,14 @@ report. Its column placement and its block size (both below) were picked from
 measurements of `simple_iter`, `schedule` and `wide_iter` on a Ryzen 7 7800X3D. Read a
 small gap in favor of the `hemlock` column with that in mind.
 
-Seven properties of hemlock-ecs at this commit affect how its column reads:
+Eight properties of hemlock-ecs at this commit affect how its column reads:
+
+- **A batch spawn goes through the deferred queue.** hemlock-ecs at this commit has no
+  direct batch spawn. `simple_insert`, and the setup of the scenarios that spawn many
+  entities, queue each bundle with `later::spawn` inside `later::within`, and the queue
+  then fills each column for the run of spawns. `simple_insert` measured 31 us with the
+  `storage::spawn_batch` of commit `7e299ca6`, which a later commit removed, and 394 us to
+  407 us through the queue.
 
 - **Row change ticks start on the first read.** Every column keeps one tick for its last
   change, which every write through a `Mut` parameter updates. A column holds a `u64` tick
@@ -260,8 +268,8 @@ Seven properties of hemlock-ecs at this commit affect how its column reads:
   warmup and chunking. Read it as "do they parallelize a compute-heavy loop without falling
   over," not as a storage benchmark. The `hemlock` column is the exception, and it is not
   like-for-like. `each_mut_parallel` does not split an archetype of 2,048 rows or fewer, so
-  this scenario uses `each_mut_split` with a least size of 16 rows, which spreads the 1,000
-  rows over the cores. The other three columns use the default chunking of their parallel
+  this scenario uses `each_mut_gathered` with a least size of 16 rows and gathers nothing,
+  which spreads the 1,000 rows over the cores. The other three columns use the default chunking of their parallel
   call, and their times show that those defaults do not spread 1,000 rows well. The gap in
   this row is a difference in chunk size, not in storage.
 

@@ -1,14 +1,15 @@
+use super::spawn_batch;
 use hemlock_ecs::entity::Entity;
 use hemlock_ecs::later::{Later, spawn};
 use hemlock_ecs::order::batch;
 use hemlock_ecs::resources::Resources;
 use hemlock_ecs::schedule::{once, run};
 use hemlock_ecs::storage::{
-    Storage, attach, changed_at, changed_since, despawn, each_changed, get, get_mut, has, is_alive,
-    living, query, remove, removed_since, require, set, spawn_batch, spawn_with, tick,
+    Storage, attach, changed_at, changed_since, despawn, each_changed_table, get, get_mut, has,
+    is_alive, living, query, remove, removed_since, require, set, spawn_with, tick,
 };
 use hemlock_ecs::system::{
-    IntoSystem, Mut, System, View, each, each_mut, each_mut_parallel, each_mut_split, peek_mut,
+    IntoSystem, Mut, System, View, each, each_mut, each_mut_gathered, each_mut_parallel, peek_mut,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,8 +59,9 @@ fn bump_late(mut rows: Mut<(Late,)>) {
 }
 
 fn bump_split(mut rows: Mut<(Count,), (&Step,)>) {
-    each_mut_split(&mut rows, 7, |_entity, (mut count,), (step,)| {
+    each_mut_gathered(&mut rows, 7, |_entity, (mut count,), (step,)| {
         count.0 += step.0;
+        None::<()>
     });
 }
 
@@ -419,8 +421,12 @@ fn reading_through_a_tracked_value_marks_no_change() {
 
 fn visited_since(storage: &Storage, since: u64) -> Vec<(Entity, u64)> {
     let mut visited = Vec::new();
-    each_changed::<Count>(storage, since, |entity, count| {
-        visited.push((entity, count.0));
+    each_changed_table::<Count>(storage, since, |entities, counts, ticks| {
+        for (place, (entity, count)) in entities.iter().zip(counts).enumerate() {
+            if ticks.is_none_or(|ticks| ticks[place] > since) {
+                visited.push((*entity, count.0));
+            }
+        }
     });
     visited.sort_unstable();
     visited
