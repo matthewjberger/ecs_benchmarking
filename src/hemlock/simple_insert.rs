@@ -1,6 +1,5 @@
-use super::spawn_batch;
 use cgmath::*;
-use hemlock_ecs::storage::Storage;
+use hemlock_ecs::storage::{Storage, spawn_batch};
 
 #[derive(Clone, Copy)]
 struct Transform(Matrix4<f32>);

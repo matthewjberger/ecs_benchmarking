@@ -1,5 +1,4 @@
-use super::spawn_batch;
-use hemlock_ecs::storage::{Storage, each_mut};
+use hemlock_ecs::storage::{Storage, each_mut, spawn_batch};
 
 macro_rules! components {
     ($($name:ident),* $(,)?) => {

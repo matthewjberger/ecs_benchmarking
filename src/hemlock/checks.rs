@@ -1,4 +1,3 @@
-use super::spawn_batch;
 use hemlock_ecs::entity::Entity;
 use hemlock_ecs::later::{Later, spawn};
 use hemlock_ecs::order::batch;
@@ -6,7 +5,7 @@ use hemlock_ecs::resources::Resources;
 use hemlock_ecs::schedule::{once, run};
 use hemlock_ecs::storage::{
     Storage, attach, changed_at, changed_since, despawn, each_changed_table, get, get_mut, has,
-    is_alive, living, query, remove, removed_since, require, set, spawn_with, tick,
+    is_alive, living, query, remove, removed_since, require, set, spawn_batch, spawn_with, tick,
 };
 use hemlock_ecs::system::{
     IntoSystem, Mut, System, View, each, each_mut, each_mut_gathered, each_mut_parallel, peek_mut,

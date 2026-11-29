@@ -1,7 +1,6 @@
-use super::spawn_batch;
 use hemlock_ecs::later::{Edits, Later, despawn, remove, set, spawn};
 use hemlock_ecs::resources::Resources;
-use hemlock_ecs::storage::Storage;
+use hemlock_ecs::storage::{Storage, spawn_batch};
 use hemlock_ecs::system::{IntoSystem, System, View, each};
 
 #[derive(Clone, Copy)]

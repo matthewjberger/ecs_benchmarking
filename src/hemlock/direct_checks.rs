@@ -1,4 +1,3 @@
-use super::spawn_batch;
 use hemlock_ecs::entity::Entity;
 use hemlock_ecs::later::{Edits, change, despawn as despawn_later, remove as remove_later, within};
 use hemlock_ecs::later::{set as set_later, spawn as spawn_later};
@@ -7,7 +6,7 @@ use hemlock_ecs::resources::{Resources, get_mut as resource_mut, insert};
 use hemlock_ecs::schedule::run;
 use hemlock_ecs::storage::{
     Storage, changed_since, despawn, each_mut, get, has, is_alive, living, query, remove, set,
-    spawn_with, tick,
+    spawn_batch, spawn_with, tick,
 };
 use hemlock_ecs::system::{IntoSystem, Mut, System, View, each, gated};
 

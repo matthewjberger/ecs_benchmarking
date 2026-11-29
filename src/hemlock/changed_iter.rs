@@ -1,8 +1,7 @@
-use super::spawn_batch;
 use cgmath::*;
 use hemlock_ecs::order::batch;
 use hemlock_ecs::resources::{Resources, insert};
-use hemlock_ecs::storage::Storage;
+use hemlock_ecs::storage::{Storage, spawn_batch};
 use hemlock_ecs::system::{IntoSystem, Mut, Peek, ResMut, System, changed, each_mut, ticked};
 
 #[derive(Clone, Copy)]

@@ -1,8 +1,7 @@
-use super::spawn_batch;
 use cgmath::*;
 use hemlock_ecs::resources::Resources;
 use hemlock_ecs::schedule::once;
-use hemlock_ecs::storage::Storage;
+use hemlock_ecs::storage::{Storage, spawn_batch};
 use hemlock_ecs::system::{IntoSystem, Mut, System, each_mut_gathered};
 
 const LEAST_ROWS_TO_SPLIT: usize = 16;

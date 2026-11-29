@@ -41,10 +41,9 @@ code rather than a lowest-common-denominator port. `freecs` uses its dynamic wor
 (`DynWorld`), typed reference queries, `spawn_bundles`, and `par_for_each`; `bevy_ecs` uses
 `spawn_batch`, `World::query`, `par_iter_mut`, and a `Schedule`; `sky_ecs` uses its typed
 `query_mut`, `ParView` systems, and staged `tick`;
-`hemlock-ecs` uses its free functions on `Storage`, `later::within` with `later::spawn` for
-batch spawns, `storage::each_mut` for the three iteration scenarios, systems that take a
-`Mut` parameter with `each_mut` or `each_mut_gathered` for `heavy_compute` and `schedule`,
-and batches from `order::batch`.
+`hemlock-ecs` uses its free functions on `Storage`, `spawn_batch`, `storage::each_mut` for
+the three iteration scenarios, systems that take a `Mut` parameter with `each_mut` or
+`each_mut_gathered` for `heavy_compute` and `schedule`, and batches from `order::batch`.
 Because the APIs differ, this measures idiomatic usage of each library, not identical
 instruction sequences. Read the
 [Methodology](#methodology-fairness-and-what-the-numbers-do-and-dont-say) section before
@@ -187,14 +186,7 @@ report. Its column placement and its block size (both below) were picked from
 measurements of `simple_iter`, `schedule` and `wide_iter` on a Ryzen 7 7800X3D. Read a
 small gap in favor of the `hemlock` column with that in mind.
 
-Eight properties of hemlock-ecs at this commit affect how its column reads:
-
-- **A batch spawn goes through the deferred queue.** hemlock-ecs at this commit has no
-  direct batch spawn. `simple_insert`, and the setup of the scenarios that spawn many
-  entities, queue each bundle with `later::spawn` inside `later::within`, and the queue
-  then fills each column for the run of spawns. `simple_insert` measured 31 us with the
-  `storage::spawn_batch` of commit `7e299ca6`, which a later commit removed, and 394 us to
-  407 us through the queue.
+Seven properties of hemlock-ecs at this commit affect how its column reads:
 
 - **Row change ticks start on the first read.** Every column keeps one tick for its last
   change, which every write through a `Mut` parameter updates. A column holds a `u64` tick

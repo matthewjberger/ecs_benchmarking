@@ -717,12 +717,12 @@ dependencies = [
 [[package]]
 name = "hemlock-cast"
 version = "0.1.0"
-source = "git+https://github.com/matthewjberger/hemlock?rev=193cecb7a6dd781d525d314c5b4b564c4979f7f9#193cecb7a6dd781d525d314c5b4b564c4979f7f9"
+source = "git+https://github.com/matthewjberger/hemlock?rev=1b9bd6e872002cddd4a010dc89ad85c55ecd8e93#1b9bd6e872002cddd4a010dc89ad85c55ecd8e93"
 
 [[package]]
 name = "hemlock-ecs"
 version = "0.1.0"
-source = "git+https://github.com/matthewjberger/hemlock?rev=193cecb7a6dd781d525d314c5b4b564c4979f7f9#193cecb7a6dd781d525d314c5b4b564c4979f7f9"
+source = "git+https://github.com/matthewjberger/hemlock?rev=1b9bd6e872002cddd4a010dc89ad85c55ecd8e93#1b9bd6e872002cddd4a010dc89ad85c55ecd8e93"
 dependencies = [
  "hemlock-cast",
  "rayon",
