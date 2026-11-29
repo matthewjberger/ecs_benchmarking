@@ -13,8 +13,12 @@ pub struct Benchmark(DynWorld, Vec<Entity>);
 
 impl Benchmark {
     pub fn setup() -> Self {
+        Self::sized(10_000)
+    }
+
+    pub fn sized(count: usize) -> Self {
         let mut world = DynWorld::new();
-        let entities = (0..10_000).map(|_| world.spawn((A(0.0),))).collect();
+        let entities = (0..count).map(|_| world.spawn((A(0.0),))).collect();
 
         Self(world, entities)
     }

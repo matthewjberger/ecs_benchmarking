@@ -22,6 +22,26 @@ const SCENARIOS: &[(&str, &str)] = &[
         "Spawn 10K entities one at a time, then despawn them",
     ),
     (
+        "spawn_despawn_wide",
+        "Spawn then despawn 10K entities of 8 components each",
+    ),
+    (
+        "add_remove_wide",
+        "Add then remove a component on 10K entities of 16 components",
+    ),
+    (
+        "random_access",
+        "Read one component and write one on 10K entities in random order",
+    ),
+    (
+        "spawn_despawn_large",
+        "Spawn 1M entities one at a time, then despawn them",
+    ),
+    (
+        "add_remove_large",
+        "Add then remove a component on 1M entities",
+    ),
+    (
         "wide_iter",
         "Iterate 8 components over 8M entities (256 MB working set)",
     ),

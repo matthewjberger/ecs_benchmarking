@@ -15,18 +15,22 @@ struct Rotation(Vector3<f32>);
 #[derive(Clone, Copy)]
 struct Velocity(Vector3<f32>);
 
-pub struct Benchmark(Storage, Vec<Entity>);
+pub struct Benchmark(Storage, Vec<Entity>, usize);
 
 impl Benchmark {
     pub fn setup() -> Self {
-        let mut bench = Self(Storage::default(), Vec::with_capacity(10_000));
+        Self::sized(10_000)
+    }
+
+    pub fn sized(count: usize) -> Self {
+        let mut bench = Self(Storage::default(), Vec::with_capacity(count), count);
         bench.run();
         bench
     }
 
     pub fn run(&mut self) {
         self.1.clear();
-        for _ in 0..10_000 {
+        for _ in 0..self.2 {
             self.1.push(spawn_with(
                 &mut self.0,
                 (

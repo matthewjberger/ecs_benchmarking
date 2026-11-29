@@ -34,6 +34,29 @@ macro_rules! partial_scenario {
     }};
 }
 
+// A scenario that runs an existing module at a larger entity count, with fewer
+// samples because one pass takes tens of milliseconds.
+macro_rules! large_scenario {
+    ($criterion:expr, $group:literal, $module:ident, $count:literal) => {{
+        let mut group = $criterion.benchmark_group($group);
+        group.sample_size(20);
+        large_impl!(group, $module, freecs_dyn, "freecs", $count);
+        large_impl!(group, $module, bevy, "bevy", $count);
+        large_impl!(group, $module, sky, "skyecs", $count);
+        large_impl!(group, $module, hemlock, "hemlock", $count);
+        group.finish();
+    }};
+}
+
+macro_rules! large_impl {
+    ($group:expr, $module:ident, $lib:ident, $label:literal, $count:literal) => {
+        $group.bench_function($label, |bencher| {
+            let mut bench = $lib::$module::Benchmark::sized($count);
+            bencher.iter(move || bench.run());
+        });
+    };
+}
+
 fn benches(criterion: &mut Criterion) {
     scenario!(criterion, "simple_insert", simple_insert);
     scenario!(criterion, "simple_iter", simple_iter);
@@ -42,6 +65,11 @@ fn benches(criterion: &mut Criterion) {
     scenario!(criterion, "add_remove", add_remove);
     scenario!(criterion, "schedule", schedule);
     scenario!(criterion, "spawn_despawn", spawn_despawn);
+    scenario!(criterion, "spawn_despawn_wide", spawn_despawn_wide);
+    scenario!(criterion, "add_remove_wide", add_remove_wide);
+    scenario!(criterion, "random_access", random_access);
+    large_scenario!(criterion, "spawn_despawn_large", spawn_despawn, 1_000_000);
+    large_scenario!(criterion, "add_remove_large", add_remove, 1_000_000);
     scenario!(criterion, "wide_iter", wide_iter);
     partial_scenario!(
         criterion,

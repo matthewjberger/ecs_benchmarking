@@ -36,18 +36,22 @@ impl Default for Velocity {
 
 freecs::impl_component!(Transform, Position, Rotation, Velocity);
 
-pub struct Benchmark(DynWorld, Vec<Entity>);
+pub struct Benchmark(DynWorld, Vec<Entity>, usize);
 
 impl Benchmark {
     pub fn setup() -> Self {
-        let mut bench = Self(DynWorld::new(), Vec::with_capacity(10_000));
+        Self::sized(10_000)
+    }
+
+    pub fn sized(count: usize) -> Self {
+        let mut bench = Self(DynWorld::new(), Vec::with_capacity(count), count);
         bench.run();
         bench
     }
 
     pub fn run(&mut self) {
         self.1.clear();
-        for _ in 0..10_000 {
+        for _ in 0..self.2 {
             self.1.push(self.0.spawn((
                 Transform(Matrix4::from_scale(1.0)),
                 Position(Vector3::unit_x()),

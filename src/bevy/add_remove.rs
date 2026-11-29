@@ -10,10 +10,14 @@ pub struct Benchmark(World, Vec<Entity>);
 
 impl Benchmark {
     pub fn setup() -> Self {
+        Self::sized(10_000)
+    }
+
+    pub fn sized(count: usize) -> Self {
         let mut world = World::new();
 
         let entities = world
-            .spawn_batch((0..10_000).map(|_| (A(0.0),)))
+            .spawn_batch((0..count).map(|_| (A(0.0),)))
             .collect::<Vec<_>>();
 
         Self(world, entities)

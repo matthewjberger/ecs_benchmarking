@@ -12,8 +12,12 @@ pub struct Benchmark(Storage, Vec<Entity>);
 
 impl Benchmark {
     pub fn setup() -> Self {
+        Self::sized(10_000)
+    }
+
+    pub fn sized(count: usize) -> Self {
         let mut storage = Storage::default();
-        let entities = (0..10_000)
+        let entities = (0..count)
             .map(|_| spawn_with(&mut storage, (A(0.0),)))
             .collect();
 
