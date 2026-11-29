@@ -33,6 +33,11 @@ measures.
 | `add_remove` | Adding then removing a component on 10,000 entities. Measures the cost of structural change and archetype migration. |
 | `schedule` | Running three systems over four overlapping archetypes (40,000 entities). Compares each library's own scheduler, which are not the same machine (see Methodology). |
 | `spawn_despawn` | Spawning 10,000 entities with four components one at a time into a world that already has the room, then despawning each one. Measures the cost of one spawn and one despawn in a running game, with no column growth. |
+| `spawn_despawn_wide` | The same as `spawn_despawn`, with eight components of 12 bytes for each entity. Eight is the largest bundle of hemlock-ecs. Measures how the cost of a spawn and a despawn grows with the number of components. |
+| `add_remove_wide` | Adding then removing one component on 10,000 entities that each carry sixteen other components. Each add and each remove moves a row of sixteen components to another archetype. |
+| `random_access` | Reading one component and writing another on 10,000 entities, by entity, in a shuffled order that is fixed at setup. Measures the lookup of one component of one entity. |
+| `spawn_despawn_large` | `spawn_despawn` with 1,000,000 entities. The columns do not fit in the cache. |
+| `add_remove_large` | `add_remove` with 1,000,000 entities. |
 | `wide_iter` | Iterating an eight-component query over 8,000,000 entities. The working set is 256 MB, which is larger than any current CPU cache, so this measures storage layout under memory pressure rather than per-operation overhead. |
 | `changed_iter` | bevy_ecs and hemlock-ecs only. One system moves 1,000 of 10,000 entities, then a second system collects the entities whose position changed. Measures the row loop with change ticks on, and the read of the changes. |
 | `deferred_edits` | hemlock-ecs only. Four systems queue 4,000 deferred edits (1,000 each of spawn, set, remove and despawn), and the schedule applies them. Measures the edit queue and the structural work behind it. |
@@ -48,7 +53,7 @@ the three iteration scenarios, systems that take a `Mut` parameter with `each_mu
 Because the APIs differ, this measures idiomatic usage of each library, not identical
 instruction sequences. Read the
 [Methodology](#methodology-fairness-and-what-the-numbers-do-and-dont-say) section before
-drawing conclusions: two of the eight shared scenarios are deliberately not apples-to-apples,
+drawing conclusions: two of the thirteen shared scenarios are deliberately not apples-to-apples,
 and two more scenarios do not exist for all four libraries.
 
 ## Running it
@@ -103,7 +108,7 @@ The suite is built so a new library slots in without touching the report or the 
 implementations:
 
 1. Add the crate to `[dependencies]` in `Cargo.toml`.
-2. Create `src/<lib>.rs` plus `src/<lib>/<scenario>.rs` for each of the eight shared scenarios,
+2. Create `src/<lib>.rs` plus `src/<lib>/<scenario>.rs` for each of the thirteen shared scenarios,
    each exposing a `Benchmark` with `setup()` and `run()`. Copy an existing library's
    folder as a starting point; the component layouts and per-entity work must match.
 3. Add `pub mod <lib>;` to `src/lib.rs`.
@@ -116,7 +121,7 @@ libraries, so nothing else needs editing.
 ## Methodology, fairness, and what the numbers do (and don't) say
 
 Read this before quoting any result. Microbenchmarks are easy to misread, and two of the
-eight shared scenarios compare things that are not the same underneath.
+thirteen shared scenarios compare things that are not the same underneath.
 
 ### What is and isn't timed
 
@@ -192,18 +197,24 @@ small gap in favor of the `hemlock` column with that in mind.
 
 Eight properties of hemlock-ecs at this commit affect how its column reads:
 
-- **A structural change does its checks for each column.** A spawn, a despawn or a row move
-  finds the column of each component through two lists, and it checks the type and the
-  bounds of that column before it touches memory. In the generated code this is about 40
-  instructions for each component on a spawn and about 55 on a despawn. sky_ecs keeps the
-  columns of an archetype in one chunk with one row count. This is why the `hemlock` column
-  is behind `skyecs` in `spawn_despawn`, where each entity has four components, and ahead
-  in `add_remove`, where a move carries one.
-
+- **Each archetype owns one table, and a structural change is verified one time.** A table
+  holds the entities and the columns of an archetype, with one capacity for all columns. The
+  plan of a bundle and the path of a row between two archetypes are verified when they are
+  made: the type of each column, each column one time, and all columns of the table. After
+  that, a spawn, a despawn, an add and a remove write each column with no check for each
+  column. Before this design the columns were stored by component, and each write did a
+  lookup and a type and bounds check for each column. On this machine, measured one after
+  the other, that cost 397 us against 277 us in `spawn_despawn`, 588 us against 349 us in
+  `spawn_despawn_wide` and 2.03 ms against 1.31 ms in `add_remove_wide`. The price is one
+  more step in the lookup of one component of one entity: `random_access` went from 75.7 us
+  to 79.6 us. The `hemlock` column is still behind `skyecs` in the two spawn rows of 10,000
+  entities: 285 us against 264 us in `spawn_despawn`, and 356 us against 310 us in
+  `spawn_despawn_wide`. A table still writes a length and a change tick for each column on
+  each spawn and each despawn.
 - **Row change ticks start on the first read.** Every column keeps one tick for its last
   change, which every write through a `Mut` parameter updates. A column holds a `u64` tick
   per row only after some code reads the row changes of that component, for example with
-  `changed_since`. None of the eight shared scenarios reads row changes, so there the
+  `changed_since`. None of the thirteen shared scenarios reads row changes, so there the
   `hemlock` column runs without row ticks, as the `freecs` column does with its change detection off. A game that reads
   the changes of a component pays one more `u64` write per row for that component.
   The hemlock-only `changed_iter` scenario measures that path. `changed_since` builds a
@@ -217,10 +228,12 @@ Eight properties of hemlock-ecs at this commit affect how its column reads:
   and runs with no system, like the direct queries of freecs and sky_ecs. `simple_iter`,
   `fragmented_iter` and `wide_iter` use it. With `raw-columns` on it keeps the column
   pointers of each matching archetype between calls, and it reads them again only after a
-  spawn, a despawn or a row move. The second form is a system with a `Mut` parameter, which
-  takes the written columns out of the storage, runs, and puts them back. `heavy_compute`
-  and `schedule` use it. A system keeps the pointers of its written columns in the same way,
-  but only for columns with no row ticks, and it finds its read columns again in each run.
+  spawn, a despawn or a row move. The second form is a system with a `Mut` parameter.
+  `heavy_compute` and `schedule` use it. With `raw-columns` on, the system writes its id on
+  each component that it writes, runs on the pointers that it keeps, and clears its id. No
+  column moves, and a reader gets no column of a component while a system holds it. Without
+  `raw-columns` the system takes the written columns out of the tables and puts them back.
+  A system finds its read columns again in each run.
 - **Deferred edits go into typed lanes.** `later::spawn`, `later::set` and the other edit
   calls store the edit by value in a queue for each edit type, with no allocation for each
   edit. The schedule applies a run of edits of one type in one call, and a run of spawns
@@ -228,8 +241,8 @@ Eight properties of hemlock-ecs at this commit affect how its column reads:
   measures that path. It measured 198 us with one boxed closure for each edit, 110 us with
   the lanes, and 88 us with the spawn runs and with no removal log for unread components.
 - **Columns are raw behind a default feature.** With `raw-columns` on, all `unsafe` code of
-  hemlock-ecs is in one file, and each function there checks the component type and the
-  bounds before it touches memory. A row move between archetypes still calls one function
+  hemlock-ecs is in one file. A function there checks before it touches memory, or it takes
+  a plan that the table verified. A row move between archetypes still calls one function
   pointer per component.
 - **Large columns have a fixed place in a memory page.** A column of 32 KB or more starts at
   a cache line that its component number picks, so two columns of one loop do not share
@@ -244,6 +257,9 @@ Eight properties of hemlock-ecs at this commit affect how its column reads:
   after `removed_since` read that component for the first time. No code reads the removals
   of `B` in `add_remove`, so the scenario writes no log. The engine calls `forget_removals`
   once per frame, so the scenario still calls it once per `run()`, inside the timed region.
+  A despawn writes one entry in the despawn log with its archetype, not one entry for each
+  component, and `removed_since` reads the despawned entities of a component from that log.
+  With one entry for each component, `spawn_despawn` measured 305 us, and 273 us with one.
 
 ### Two scenarios are not apples-to-apples
 
@@ -285,7 +301,7 @@ above describes.
 ### Two scenarios do not exist for all four libraries
 
 `changed_iter` and `deferred_edits` measure two paths that games built on hemlock-ecs use
-in each frame and that the eight shared scenarios do not reach: the row loop with change
+in each frame and that the thirteen shared scenarios do not reach: the row loop with change
 ticks on, and the deferred edit queue. A library with no module for a scenario shows `-`
 in that row.
 
@@ -311,7 +327,7 @@ Do not read it as a comparison.
 
 ### Scale
 
-Seven of the eight shared scenarios use 1K to 40K entities, which fit comfortably in cache. They
+Ten of the thirteen shared scenarios use 1K to 40K entities, which fit comfortably in cache. They
 measure per-operation overhead and iteration tightness, not memory-bandwidth behavior. A
 library that wins at 10K can lose at 10M, and the reverse.
 
@@ -367,12 +383,15 @@ library is measured with the kind of optimization a shipping build would actuall
 compared versions, and the feature set each library runs with, are pinned in `Cargo.toml`;
 bump them there to benchmark against newer releases.
 
-`.cargo/config.toml` passes `-C llvm-args=-align-loops=32` to every crate, so each loop
-starts on a 32-byte boundary. Without it, the speed of a short hot loop depended on where
-the linker put it: two builds of hemlock-ecs that differed in code that `changed_iter` does
-not run measured 9.1 us to 9.6 us and 7.5 us for that scenario, and 82.4 ns and 86.9 ns for
-`fragmented_iter`. With the flag both builds measured 7.5 us, and 83.2 ns and 83.9 ns. The
-flag applies to all four libraries.
+`.cargo/config.toml` passes `-C llvm-args=-align-loops=64` to every crate, so each loop
+starts at the start of a cache line. Without it, the speed of a short hot loop depended on
+where the linker put it: two builds of hemlock-ecs that differed in code that
+`changed_iter` does not run measured 9.1 us to 9.6 us and 7.5 us for that scenario. An
+alignment of 32 bytes was not enough, because a loop can then still start at two places in
+a line: the build from the pinned commit and a build of the same source from a local path
+measured 9.5 us and 7.4 us in `changed_iter`, and 85 ns and 80 ns in `fragmented_iter`.
+With 64 bytes they measured 7.4 us and 7.3 us, and 79.0 ns for both. The flag applies to
+all four libraries.
 
 ## License
 
