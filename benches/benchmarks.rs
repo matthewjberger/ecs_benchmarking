@@ -24,12 +24,12 @@ macro_rules! scenario {
     }};
 }
 
-// A scenario that only hemlock has a module for: it measures a path that the
-// other libraries have no like-for-like form of in this suite.
-macro_rules! hemlock_scenario {
-    ($criterion:expr, $group:literal, $module:ident) => {{
+// A scenario that only the named libraries have a module for: it measures a
+// path that the other libraries have no like-for-like form of in this suite.
+macro_rules! partial_scenario {
+    ($criterion:expr, $group:literal, $module:ident, [$(($lib:ident, $label:literal)),+]) => {{
         let mut group = $criterion.benchmark_group($group);
-        run_impl!(group, $module, hemlock, "hemlock");
+        $(run_impl!(group, $module, $lib, $label);)+
         group.finish();
     }};
 }
@@ -41,9 +41,20 @@ fn benches(criterion: &mut Criterion) {
     scenario!(criterion, "heavy_compute", heavy_compute);
     scenario!(criterion, "add_remove", add_remove);
     scenario!(criterion, "schedule", schedule);
+    scenario!(criterion, "spawn_despawn", spawn_despawn);
     scenario!(criterion, "wide_iter", wide_iter);
-    hemlock_scenario!(criterion, "changed_iter", changed_iter);
-    hemlock_scenario!(criterion, "deferred_edits", deferred_edits);
+    partial_scenario!(
+        criterion,
+        "changed_iter",
+        changed_iter,
+        [(bevy, "bevy"), (hemlock, "hemlock")]
+    );
+    partial_scenario!(
+        criterion,
+        "deferred_edits",
+        deferred_edits,
+        [(hemlock, "hemlock")]
+    );
 }
 
 criterion_group!(benchmarks, benches);

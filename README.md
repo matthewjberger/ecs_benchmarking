@@ -32,8 +32,9 @@ measures.
 | `heavy_compute` | Inverting a matrix 100 times per entity over 1,000 entities, in parallel. Compute-bound, not a storage test (see Methodology). |
 | `add_remove` | Adding then removing a component on 10,000 entities. Measures the cost of structural change and archetype migration. |
 | `schedule` | Running three systems over four overlapping archetypes (40,000 entities). Compares each library's own scheduler, which are not the same machine (see Methodology). |
+| `spawn_despawn` | Spawning 10,000 entities with four components one at a time into a world that already has the room, then despawning each one. Measures the cost of one spawn and one despawn in a running game, with no column growth. |
 | `wide_iter` | Iterating an eight-component query over 8,000,000 entities. The working set is 256 MB, which is larger than any current CPU cache, so this measures storage layout under memory pressure rather than per-operation overhead. |
-| `changed_iter` | hemlock-ecs only. One system moves 1,000 of 10,000 entities, then a second system collects the entities whose position changed. Measures the row loop with change ticks on, and the read of the changes. |
+| `changed_iter` | bevy_ecs and hemlock-ecs only. One system moves 1,000 of 10,000 entities, then a second system collects the entities whose position changed. Measures the row loop with change ticks on, and the read of the changes. |
 | `deferred_edits` | hemlock-ecs only. Four systems queue 4,000 deferred edits (1,000 each of spawn, set, remove and despawn), and the schedule applies them. Measures the edit queue and the structural work behind it. |
 
 Each library is used the way it is meant to be used, so the comparison reflects idiomatic
@@ -47,8 +48,8 @@ the three iteration scenarios, systems that take a `Mut` parameter with `each_mu
 Because the APIs differ, this measures idiomatic usage of each library, not identical
 instruction sequences. Read the
 [Methodology](#methodology-fairness-and-what-the-numbers-do-and-dont-say) section before
-drawing conclusions: two of the seven shared scenarios are deliberately not apples-to-apples,
-and two more scenarios exist for hemlock-ecs only.
+drawing conclusions: two of the eight shared scenarios are deliberately not apples-to-apples,
+and two more scenarios do not exist for all four libraries.
 
 ## Running it
 
@@ -102,7 +103,7 @@ The suite is built so a new library slots in without touching the report or the 
 implementations:
 
 1. Add the crate to `[dependencies]` in `Cargo.toml`.
-2. Create `src/<lib>.rs` plus `src/<lib>/<scenario>.rs` for each of the seven shared scenarios,
+2. Create `src/<lib>.rs` plus `src/<lib>/<scenario>.rs` for each of the eight shared scenarios,
    each exposing a `Benchmark` with `setup()` and `run()`. Copy an existing library's
    folder as a starting point; the component layouts and per-entity work must match.
 3. Add `pub mod <lib>;` to `src/lib.rs`.
@@ -115,7 +116,7 @@ libraries, so nothing else needs editing.
 ## Methodology, fairness, and what the numbers do (and don't) say
 
 Read this before quoting any result. Microbenchmarks are easy to misread, and two of the
-seven shared scenarios compare things that are not the same underneath.
+eight shared scenarios compare things that are not the same underneath.
 
 ### What is and isn't timed
 
@@ -135,8 +136,11 @@ fixtures, registering systems) runs once and is excluded, with one deliberate ex
 Each scenario does the same logical work with the same component layout, but through each
 library's idiomatic API. Where an operation has several forms (for example a deferred
 command buffer versus direct mutation), all four use the same form so they line up:
-`add_remove` uses direct structural changes on every library, not command buffers. The
-result is a comparison of idiomatic usage, not of identical machine code.
+`add_remove` and `spawn_despawn` use direct structural changes on every library, not
+command buffers. The result is a comparison of idiomatic usage, not of identical machine
+code. One difference is in `spawn_despawn`: the dynamic world of freecs has no despawn of
+one entity, so its column despawns the 10,000 entities with one `despawn_entities` call,
+and the other three columns despawn them one at a time.
 
 ### freecs is measured through its dynamic world
 
@@ -191,7 +195,7 @@ Seven properties of hemlock-ecs at this commit affect how its column reads:
 - **Row change ticks start on the first read.** Every column keeps one tick for its last
   change, which every write through a `Mut` parameter updates. A column holds a `u64` tick
   per row only after some code reads the row changes of that component, for example with
-  `changed_since`. None of the seven shared scenarios reads row changes, so there the
+  `changed_since`. None of the eight shared scenarios reads row changes, so there the
   `hemlock` column runs without row ticks, as the `freecs` column does with its change detection off. A game that reads
   the changes of a component pays one more `u64` write per row for that component.
   The hemlock-only `changed_iter` scenario measures that path. `changed_since` builds a
@@ -270,13 +274,22 @@ The four scenarios that *are* clean like-for-like comparisons are `simple_insert
 carries the last-removal tick and the `forget_removals` call that the hemlock-ecs section
 above describes.
 
-### Two scenarios are hemlock-ecs only
+### Two scenarios do not exist for all four libraries
 
-`changed_iter` and `deferred_edits` have a `hemlock` column and no other. They measure two
-paths that games built on hemlock-ecs use in each frame and that the seven shared
-scenarios do not reach: the row loop with change ticks on, and the deferred edit queue.
-The other libraries have no module for them here, so their cells show `-` and the report
-names no winner for these rows. Do not read them as a comparison.
+`changed_iter` and `deferred_edits` measure two paths that games built on hemlock-ecs use
+in each frame and that the eight shared scenarios do not reach: the row loop with change
+ticks on, and the deferred edit queue. A library with no module for a scenario shows `-`
+in that row.
+
+`changed_iter` has a `bevy` column and a `hemlock` column. Both run two systems through the
+scheduler of the library: one writes the position of the 1,000 entities that move, and one
+collects the entities whose position changed since its last run. bevy_ecs reads them with a
+`Changed<Position>` filter, and hemlock-ecs reads them with `changed`. sky_ecs has no change
+detection. freecs marks each row that a mutable query visits as changed, so it cannot
+express "write only the rows that move" in one query, and it has no column here.
+
+`deferred_edits` has a `hemlock` column and no other, so the report names no winner for it.
+Do not read it as a comparison.
 
 ### Statistics
 
@@ -290,7 +303,7 @@ names no winner for these rows. Do not read them as a comparison.
 
 ### Scale
 
-Six of the seven shared scenarios use 1K to 40K entities, which fit comfortably in cache. They
+Seven of the eight shared scenarios use 1K to 40K entities, which fit comfortably in cache. They
 measure per-operation overhead and iteration tightness, not memory-bandwidth behavior. A
 library that wins at 10K can lose at 10M, and the reverse.
 
@@ -345,6 +358,13 @@ The release profile in `Cargo.toml` uses thin LTO and a single codegen unit, so 
 library is measured with the kind of optimization a shipping build would actually use. The
 compared versions, and the feature set each library runs with, are pinned in `Cargo.toml`;
 bump them there to benchmark against newer releases.
+
+`.cargo/config.toml` passes `-C llvm-args=-align-loops=32` to every crate, so each loop
+starts on a 32-byte boundary. Without it, the speed of a short hot loop depended on where
+the linker put it: two builds of hemlock-ecs that differed in code that `changed_iter` does
+not run measured 9.1 us to 9.6 us and 7.5 us for that scenario, and 82.4 ns and 86.9 ns for
+`fragmented_iter`. With the flag both builds measured 7.5 us, and 83.2 ns and 83.9 ns. The
+flag applies to all four libraries.
 
 ## License
 
